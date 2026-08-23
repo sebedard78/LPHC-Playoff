@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Loon Pond Stat Master Tournament Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Roboto+Condensed:wght@400;700&display=swap');
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; border-radius: 0 !important; }
+    body { font-family: 'Inter', sans-serif; background-color: #020617; margin: 0; padding: 0; overflow-x: hidden; color: white; }
+
+    .tab-active { border-bottom: 4px solid #0ea5e9; color: #0ea5e9; font-weight: 900; }
+    .mode-btn-active { background-color: #0ea5e9 !important; color: white !important; font-weight: 900; }
+
+    /* BRACKET STACKED VIEW STYLES */
+    .bracket-outer { width: 100%; overflow: auto; background: #020617; height: calc(100vh - 200px); position: relative; }
+    .bracket-scale-layer { transform-origin: 0 0; transition: transform 0.2s ease-out; display: inline-flex; flex-direction: column; width: max-content; min-width: 100%; }
+    
+    .bracket-section-header { background: #0ea5e9; color: black; font-weight: 900; font-style: italic; text-transform: uppercase; text-align: center; padding: 8px; font-size: 14px; letter-spacing: 1px; width: 100%; z-index: 10; }
+    
+    .bracket-row-scroll { display: flex; gap: 25px; padding: 20px; align-items: flex-start; width: max-content; }
+    .finals-center-box { display: flex; justify-content: center; padding: 40px 20px; border-bottom: 1px solid #1e293b; }
+
+    .round-col { display: flex; flex-direction: column; gap: 20px; min-width: 180px; }
+    .round-title { font-size: 9px; font-weight: 900; color: #64748b; text-transform: uppercase; text-align: center; border-bottom: 1px solid #1e293b; margin-bottom: 8px; }
+    .match-card { background: #111827; border: 1.5px solid #1e293b; border-radius: 12px; overflow: hidden; cursor: pointer; }
+    .match-card:hover { border-color: #0ea5e9; }
+    .team-line { display: flex; justify-content: space-between; padding: 12px; font-size: 11px; font-weight: 800; border-bottom: 1px solid #020617; color: white; }
+    .team-line.win { background: #083344; color: #22d3ee; }
+    .score-box { background: #000; color: #fff; padding: 4px 8px; border-radius: 6px; min-width: 30px; text-align: center; }
+
+    /* CUSTOM DIALOG STYLES */
+    #customDialog { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 9999; align-items: center; justify-content: center; padding: 20px; }
+    .dialog-box { background: #18181b; border: 2px solid #3f3f46; width: 100%; max-width: 400px; padding: 24px; color: white; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
+    #modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #020617; z-index: 1000; overflow-y: auto; color: white; }
+    #printZone { display: none; }
+</style>
+</head>
+<body>
+
+<div id="printZone"></div>
+<div id="modal"></div>
+<div id="customDialog"></div>
+
+<header class="bg-black text-white p-4 shadow-2xl flex justify-between items-center border-b-4 border-sky-500 no-print">
+    <div class="flex items-center gap-3">
+        <img src="logo.jpg" alt="Logo" class="w-10 h-10 object-contain">
+        <h1 class="text-xl font-black italic uppercase tracking-tighter text-white">Loon Pond Tournament Hub</h1>
+    </div>
+    <div id="leagueModes" class="flex gap-1 bg-zinc-900 p-1 text-white">
+        <button id="modeS" onclick="window.setMode('SINGLES')" class="text-[10px] px-4 py-2 transition font-bold uppercase">Singles</button>
+        <button id="modeD" onclick="window.setMode('DOUBLES')" class="text-[10px] px-4 py-2 transition font-bold uppercase">Doubles</button>
+    </div>
+</header>
+
+<nav id="navBar" class="flex bg-zinc-950 border-b border-zinc-900 sticky top-0 z-50 overflow-x-auto no-print">
+    <button onclick="setTView('BRACKET')" id="tabBRACKET" class="flex-1 py-6 text-[11px] font-black uppercase tracking-widest text-zinc-400">Bracket</button>
+    <button onclick="setTView('ROSTER')" id="tabROSTER" class="flex-1 py-6 text-[11px] font-black uppercase tracking-widest text-zinc-400">Roster</button>
+    <button onclick="setTView('HISTORY')" id="tabHISTORY" class="flex-1 py-6 text-[11px] font-black uppercase tracking-widest text-zinc-400">History</button>
+    <button onclick="setTView('MANAGE')" id="tabMANAGE" class="flex-1 py-6 text-[11px] font-black uppercase tracking-widest text-zinc-400">Manage</button>
+</nav>
+
+<div id="zoomBar" class="flex gap-2 p-3 bg-zinc-900 border-b border-zinc-800 no-print justify-center items-center" style="display: none;">
+    <button onclick="window.zoomB(0.1)" class="bg-zinc-800 text-white px-5 py-2 text-sm font-black border border-zinc-700 hover:bg-zinc-700">+</button>
+    <button onclick="window.zoomB(-0.1)" class="bg-zinc-800 text-white px-5 py-2 text-sm font-black border border-zinc-700 hover:bg-zinc-700">-</button>
+    <button onclick="window.zoomB('reset')" class="bg-zinc-800 text-white px-5 py-2 text-[10px] uppercase font-black border border-zinc-700 hover:bg-zinc-700">Reset</button>
+    <button onclick="window.printBracket()" class="bg-sky-700 text-white px-5 py-2 text-[10px] uppercase font-black border border-sky-800 hover:bg-sky-600 ml-2">Print Bracket</button>
+</div>
+
+<main id="viewContent" class="p-2 max-w-6xl mx-auto no-print"></main>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, doc, onSnapshot, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyC1cxDYgc31rIB3MZnlxEt8rHNIFtnPDIA",
+        authDomain: "lphc-stats.firebaseapp.com",
+        projectId: "lphc-stats",
+        storageBucket: "lphc-stats.firebasestorage.app",
+        messagingSenderId: "689983014450",
+        appId: "1:689983014450:web:3490f5167e00574a985e2b",
+        measurementId: "G-P9GD4936KW"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const docRefMain = doc(db, "league", "masterData");
+    const docRefTourney = doc(db, "tournament_final_v1", "data");
+
+    let tState = { 
+        SINGLES: { roster: [], bracket: null, bracketHistory: {}, matchHistory: [] }, 
+        DOUBLES: { roster: [], bracket: null, bracketHistory: {}, matchHistory: [] } 
+    };
+    let mode = 'DOUBLES';
+    let tView = 'BRACKET';
+    let bScale = 1.0;
+
+    const dBox = document.getElementById('customDialog');
+    window.smAlert = (msg) => {
+        return new Promise(res => {
+            dBox.style.display = 'flex';
+            dBox.innerHTML = `<div class="dialog-box text-center"><p class="font-bold mb-6 text-lg text-white">${msg}</p><button id="smOk" class="w-full bg-sky-500 text-black p-4 font-black uppercase">OK</button></div>`;
+            document.getElementById('smOk').onclick = () => { dBox.style.display = 'none'; res(); };
+        });
+    };
+
+    window.smConfirm = (msg) => {
+        return new Promise(res => {
+            dBox.style.display = 'flex';
+            dBox.innerHTML = `<div class="dialog-box text-center"><p class="font-bold mb-6 text-lg uppercase italic text-sky-400">${msg}</p><div class="flex gap-2"><button id="smNo" class="flex-1 bg-zinc-800 p-4 font-black uppercase text-xs text-white">Cancel</button><button id="smYes" class="flex-1 bg-red-600 p-4 font-black uppercase text-xs text-white">Confirm</button></div></div>`;
+            document.getElementById('smNo').onclick = () => { dBox.style.display = 'none'; res(false); };
+            document.getElementById('smYes').onclick = () => { dBox.style.display = 'none'; res(true); };
+        });
+    };
+
+    window.smPrompt = (msg, def = "") => {
+        return new Promise(res => {
+            dBox.style.display = 'flex';
+            dBox.innerHTML = `<div class="dialog-box"><p class="font-bold mb-4 uppercase text-xs text-zinc-400">${msg}</p><input id="smIn" type="text" value="${def}" class="w-full bg-zinc-900 border border-zinc-700 p-4 mb-4 text-white font-bold outline-none"><button id="smGo" class="w-full bg-sky-500 text-black p-4 font-black uppercase">Submit</button><button id="smCancel" class="w-full mt-2 text-zinc-500 font-bold uppercase text-[10px]">Cancel</button></div>`;
+            const input = document.getElementById('smIn');
+            input.focus();
+            document.getElementById('smGo').onclick = () => { dBox.style.display = 'none'; res(input.value); };
+            document.getElementById('smCancel').onclick = () => { dBox.style.display = 'none'; res(null); };
+        });
+    };
+
+    onSnapshot(docRefTourney, (snap) => { 
+        if (snap.exists()) { 
+            const incoming = snap.data();
+            tState.SINGLES = incoming.SINGLES || { roster: [], bracket: null, bracketHistory: {}, matchHistory: [] };
+            tState.DOUBLES = incoming.DOUBLES || { roster: [], bracket: null, bracketHistory: {}, matchHistory: [] };
+        }
+        if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+        render(); 
+    });
+
+    async function tSave() { await setDoc(docRefTourney, tState); }
+
+    const cleanN = (n) => n ? n.toLowerCase().trim().replace(/[^a-z0-9]/g, '') : '';
+    const getFirst = (n) => {
+        if(!n) return '---';
+        if(n.includes(',')) return n.split(',')[1].trim().split(' ')[0];
+        return n.split(' ')[0];
+    };
+
+    window.zoomB = (delta) => {
+        if (delta === 'reset') bScale = 1.0;
+        else bScale = Math.max(0.1, Math.min(2.0, bScale + delta));
+        render();
+    };
+
+    window.setMode = (m) => { mode = m; render(); };
+    
+    window.setTView = (v) => { 
+        tView = v; 
+        render(); 
+    };
+
+    window.executePrint = (title, html, isNhpa = false) => {
+        const zone = document.getElementById('printZone');
+        zone.innerHTML = `<div style="padding:15px; box-sizing:border-box; color:black; background:white;">${html}</div>`;
+        setTimeout(() => { window.print(); }, 1200);
+    };
+
+    window.printBracket = () => {
+        const el = document.querySelector('.bracket-outer').cloneNode(true);
+        el.querySelectorAll('*').forEach(x => { 
+            x.style.color = 'black'; 
+            x.style.borderColor = 'black'; 
+            if(x.classList.contains('match-card')) x.style.background = 'white'; 
+            if(x.classList.contains('score-box')) x.style.background = '#eee'; 
+            if(x.classList.contains('team-line') && x.classList.contains('win')) x.style.background = '#f0f0f0'; 
+        });
+        window.executePrint("Tournament Bracket", el.innerHTML);
+    };
+
+    window.wipeTournament = async () => { 
+        const confirmed = await window.smConfirm("ERASE ALL TOURNAMENT DATA FOR THE CURRENT MODE? This cannot be undone.");
+        if (!confirmed) return;
+        tState[mode] = { roster: [], bracket: null, bracketHistory: {}, matchHistory: [] }; 
+        await tSave(); 
+        render();
+        window.smAlert("Tournament data wiped successfully.");
+    };
+
+    // Parser for Standing text file exports
+    window.importFromTextFile = async () => {
+        try {
+            const rawText = document.getElementById('rosIn').value;
+            if (!rawText.trim()) {
+                return window.smAlert("Paste standings file contents into textbox above.");
+            }
+
+            const snap = await getDoc(docRefMain);
+            if (!snap.exists()) {
+                return window.smAlert("Could not connect to main program database: Document does not exist.");
+            }
+            
+            const mainData = snap.data();
+
+            // Case-insensitive key lookup (e.g. 'doubles' vs 'DOUBLES')
+            const getModeKey = (obj, targetMode) => {
+                if (!obj) return null;
+                if (Array.isArray(obj[targetMode])) return targetMode;
+                const lower = targetMode.toLowerCase();
+                if (Array.isArray(obj[lower])) return lower;
+                const upper = targetMode.toUpperCase();
+                if (Array.isArray(obj[upper])) return upper;
+                
+                const foundKey = Object.keys(obj).find(k => k.toLowerCase() === lower);
+                if (foundKey && Array.isArray(obj[foundKey])) return foundKey;
+                return null;
+            };
+
+            const rosterKey = getModeKey(mainData.roster, mode) || mode;
+            const rosterSource = Array.isArray(mainData.roster?.[rosterKey]) ? mainData.roster[rosterKey] : [];
+
+            const lines = rawText.split('\n');
+            const parsedTeams = [];
+
+            for (let line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed || !trimmed.includes('|')) continue;
+                if (trimmed.toLowerCase().includes('team') || trimmed.includes('===') || trimmed.includes('---')) continue;
+
+                const cols = trimmed.split('|').map(c => c.trim());
+                if (cols.length < 5) continue;
+
+                const teamName = cols[0];
+                const wins = parseInt(cols[1]) || 0;
+                const losses = parseInt(cols[2]) || 0;
+                const ties = parseInt(cols[3]) || 0;
+                const mp = parseInt(cols[4]) || 0;
+                const pts = parseInt(cols[5]) || 0;
+
+                parsedTeams.push({
+                    name: teamName,
+                    wins: wins,
+                    losses: losses,
+                    ties: ties,
+                    matchPoints: mp,
+                    points: pts
+                });
+            }
+
+            if (parsedTeams.length === 0) {
+                return window.smAlert("Seeding failed: Could not parse any team lines containing '|' separators.");
+            }
+
+            // High-precision sorting:
+            // 1. Points descending (PTS)
+            // 2. Wins descending
+            // 3. Match Points (MP) descending
+            // 4. Losses ascending
+            parsedTeams.sort((a, b) => {
+                const ptsA = Number(a.points || 0);
+                const ptsB = Number(b.points || 0);
+                if (ptsB !== ptsA) {
+                    return ptsB - ptsA;
+                }
+                
+                const winsA = Number(a.wins || 0);
+                const winsB = Number(b.wins || 0);
+                if (winsB !== winsA) {
+                    return winsB - winsA;
+                }
+
+                const mpA = Number(a.matchPoints || 0);
+                const mpB = Number(b.matchPoints || 0);
+                if (mpB !== mpA) {
+                    return mpB - mpA;
+                }
+                
+                const lossesA = Number(a.losses || 0);
+                const lossesB = Number(b.losses || 0);
+                return lossesA - lossesB;
+            });
+
+            const getLiveAvg = (pN) => {
+                if (!pN) return 0;
+                const n = cleanN(pN);
+                const hist = Array.isArray(mainData.history) 
+                    ? mainData.history.filter(x => x && cleanN(x.player) === n && x.mode === mode && !x.isNoShow).slice(-9)
+                    : [];
+                
+                const p = mode === 'SINGLES' 
+                    ? rosterSource.find(x => x && cleanN(x.name) === n) 
+                    : rosterSource.flatMap(t => t?.members || []).find(x => x && cleanN(x.name) === n);
+                    
+                return hist.length ? Math.round(hist.reduce((s, g) => s + g.score, 0) / hist.length) : (p ? Number(p.startAvg || 0) : 0);
+            };
+
+            const matchPlayerNames = (name1, name2) => {
+                const n1 = cleanN(name1);
+                const n2 = cleanN(name2);
+                if (n1 === n2) return true;
+                
+                const parts1 = name1.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(x => x.trim().length > 1);
+                const parts2 = name2.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(x => x.trim().length > 1);
+                
+                if (parts1.length === 0 || parts2.length === 0) return false;
+                
+                const matchesAll = parts1.every(p => parts2.includes(p)) || parts2.every(p => parts1.includes(p));
+                if (matchesAll) return true;
+                
+                return false;
+            };
+
+            tState[mode].roster = parsedTeams.map((item, idx) => {
+                const target = (mode === 'DOUBLES' ? 90 : 150);
+                const getLiveHcp = (pN) => Math.max(0, Math.floor((target - getLiveAvg(pN)) * 0.9));
+                
+                // Fetch player configuration details from roster Source
+                const rosterMatch = rosterSource.find(r => r && matchPlayerNames(r.teamName || r.name, item.name));
+                
+                let members = rosterMatch?.members || [];
+                if (members.length === 0) {
+                    if (mode === 'DOUBLES') {
+                        members = item.name.split('/').map(n => ({ name: n.trim(), hcp: 0 }));
+                        if (members.length < 2) members.push({ name: 'Partner', hcp: 0 });
+                    } else {
+                        members = [{ name: item.name, hcp: 0 }];
+                    }
+                }
+
+                return {
+                    id: idx + 1, // Final seed sorting order assigned
+                    name: item.name,
+                    members: mode === 'DOUBLES'
+                        ? members.map(m => ({ name: m.name, hcp: getLiveHcp(m.name) }))
+                        : [{ name: item.name, hcp: getLiveHcp(item.name) }]
+                };
+            });
+
+            await tSave();
+            render();
+            window.smAlert(`Successfully parsed, sorted, and seeded ${tState[mode].roster.length} teams from the standings text.`);
+        } catch (error) {
+            console.error("Standings file import failed: ", error);
+            window.smAlert("Failed to parse standings file: " + error.message);
+        }
+    };
+
+    window.importTFromMainProgram = async () => {
+        try {
+            const snap = await getDoc(docRefMain);
+            if (!snap.exists()) {
+                return window.smAlert("Could not connect to main program database: Document does not exist.");
+            }
+            
+            const mainData = snap.data();
+
+            // Case-insensitive key lookup (e.g. 'doubles' vs 'DOUBLES')
+            const getModeKey = (obj, targetMode) => {
+                if (!obj) return null;
+                if (Array.isArray(obj[targetMode])) return targetMode;
+                const lower = targetMode.toLowerCase();
+                if (Array.isArray(obj[lower])) return lower;
+                const upper = targetMode.toUpperCase();
+                if (Array.isArray(obj[upper])) return upper;
+                
+                const foundKey = Object.keys(obj).find(k => k.toLowerCase() === lower);
+                if (foundKey && Array.isArray(obj[foundKey])) return foundKey;
+                return null;
+            };
+
+            const rosterKey = getModeKey(mainData.roster, mode) || mode;
+            const rosterSource = Array.isArray(mainData.roster?.[rosterKey]) ? mainData.roster[rosterKey] : [];
+
+            // Case-insensitive dynamic stat property scanner 
+            const findStatInObject = (obj, statName) => {
+                if (!obj || typeof obj !== 'object') return 0;
+                const target = statName.toLowerCase();
+                
+                // Scan direct keys first
+                for (let k of Object.keys(obj)) {
+                    if (k.toLowerCase() === target || k.toLowerCase() === target.substring(0, 3) || k.toLowerCase() === target[0]) {
+                        if (typeof obj[k] === 'number') return obj[k];
+                        if (typeof obj[k] === 'string' && !isNaN(Number(obj[k]))) return Number(obj[k]);
+                    }
+                }
+                
+                // Scan nested sub-objects (e.g. stats.wins)
+                for (let k of Object.keys(obj)) {
+                    if (typeof obj[k] === 'object' && obj[k] !== null) {
+                        const val = findStatInObject(obj[k], statName);
+                        if (val > 0) return val;
+                    }
+                }
+                return 0;
+            };
+
+            const cleanCompare = (name1, name2) => {
+                const n1 = cleanN(name1);
+                const n2 = cleanN(name2);
+                return n1 === n2 || n1.includes(n2) || n2.includes(n1);
+            };
+
+            // Flawless, word-by-word player name matcher for formatting layout mismatches
+            const matchPlayerNames = (name1, name2) => {
+                const n1 = cleanN(name1);
+                const n2 = cleanN(name2);
+                if (n1 === n2) return true;
+                
+                const parts1 = name1.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(x => x.trim().length > 1);
+                const parts2 = name2.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(x => x.trim().length > 1);
+                
+                if (parts1.length === 0 || parts2.length === 0) return false;
+                
+                const matchesAll = parts1.every(p => parts2.includes(p)) || parts2.every(p => parts1.includes(p));
+                if (matchesAll) return true;
+                
+                return false;
+            };
+
+            // Direct standings key lookup
+            const standingsDocKey = getModeKey(mainData, 'standings') || getModeKey(mainData, 'stats') || getModeKey(mainData, 'teams') || getModeKey(mainData, 'standingsDOUBLES') || getModeKey(mainData, 'standingsSINGLES');
+            let standingsSource = standingsDocKey ? mainData[standingsDocKey] : null;
+            if (standingsSource && !Array.isArray(standingsSource)) {
+                const modeKey = getModeKey(standingsSource, mode);
+                if (modeKey) standingsSource = standingsSource[modeKey];
+            }
+
+            // Fallback 1: check league/standings document
+            if (!standingsSource) {
+                try {
+                    const standingsDocRef = doc(db, "league", "standings");
+                    const standingsSnap = await getDoc(standingsDocRef);
+                    if (standingsSnap.exists()) {
+                        const sData = standingsSnap.data();
+                        const sKey = getModeKey(sData, mode) || getModeKey(sData, 'standings') || 'standings';
+                        standingsSource = sData[sKey] || sData;
+                    }
+                } catch (e) {
+                    console.log("Secondary league/standings lookup skipped: ", e);
+                }
+            }
+
+            // Fallback 2: check standings/DOUBLES or standings/SINGLES document
+            if (!standingsSource) {
+                try {
+                    const standingsDocRef = doc(db, "standings", mode);
+                    const standingsSnap = await getDoc(standingsDocRef);
+                    if (standingsSnap.exists()) {
+                        standingsSource = standingsSnap.data();
+                    }
+                } catch (e) {
+                    console.log("Tertiary standings/" + mode + " lookup skipped: ", e);
+                }
+            }
+
+            // Coerce standingsSource payload to a flat array structure
+            let standingsArray = [];
+            if (standingsSource) {
+                if (Array.isArray(standingsSource)) {
+                    standingsArray = standingsSource;
+                } else if (typeof standingsSource === 'object') {
+                    standingsArray = Object.keys(standingsSource).map(k => {
+                        const item = standingsSource[k];
+                        return {
+                            team: item.team || item.teamName || item.name || k,
+                            ...item
+                        };
+                    });
+                }
+            }
+
+            // Dynamic team-stats lookup matcher
+            const findTeamStats = (teamName) => {
+                const target = cleanN(teamName);
+                let found = null;
+                
+                // Check in standings array
+                if (standingsArray.length > 0) {
+                    found = standingsArray.find(item => {
+                        if (!item) return false;
+                        const name = item.team || item.teamName || item.name || '';
+                        return matchPlayerNames(name, teamName);
+                    });
+                }
+                
+                // Fallback: check rosterSource direct properties
+                if (!found) {
+                    found = rosterSource.find(r => r && matchPlayerNames(r.teamName || r.name, teamName));
+                }
+
+                if (found) {
+                    const wins = findStatInObject(found, 'wins') || findStatInObject(found, 'w');
+                    const losses = findStatInObject(found, 'losses') || findStatInObject(found, 'l');
+                    const ties = findStatInObject(found, 'ties') || findStatInObject(found, 't');
+                    const matchPoints = findStatInObject(found, 'matchpoints') || findStatInObject(found, 'mp');
+                    let points = findStatInObject(found, 'points') || findStatInObject(found, 'pts');
+                    
+                    if (points === 0) {
+                        points = calculatePointsFormula(wins, ties, matchPoints);
+                    }
+                    return { points, wins, losses, ties, matchPoints };
+                }
+                return { points: 0, wins: 0, losses: 0, ties: 0, matchPoints: 0 };
+            };
+            
+            // Map the final roster list exclusively from the active standings records
+            const finalSource = rosterSource.map(tItem => {
+                if (!tItem) return null;
+                const stName = tItem.teamName || tItem.name || 'Unknown Team';
+                const stats = findTeamStats(stName);
+                
+                return {
+                    name: stName,
+                    members: tItem.members || [{ name: stName, hcp: 0 }],
+                    points: stats.points,
+                    wins: stats.wins,
+                    losses: stats.losses,
+                    matchPoints: stats.matchPoints
+                };
+            }).filter(Boolean);
+
+            if (finalSource.length === 0) {
+                return window.smAlert("No active standings records resolved from the database.");
+            }
+
+            // High-precision sorting matching standings image order exactly:
+            // 1. Total Points (PTS) descending
+            // 2. Wins (W) descending if PTS is tied
+            // 3. Match Points (MP) descending if W is tied
+            // 4. Losses (L) ascending if MP is tied
+            finalSource.sort((a, b) => {
+                const ptsA = Number(a.points || 0);
+                const ptsB = Number(b.points || 0);
+                if (ptsB !== ptsA) {
+                    return ptsB - ptsA;
+                }
+                
+                const winsA = Number(a.wins || 0);
+                const winsB = Number(b.wins || 0);
+                if (winsB !== winsA) {
+                    return winsB - winsA;
+                }
+
+                const mpA = Number(a.matchPoints || 0);
+                const mpB = Number(b.matchPoints || 0);
+                if (mpB !== mpA) {
+                    return mpB - mpA;
+                }
+                
+                const lossesA = Number(a.losses || 0);
+                const lossesB = Number(b.losses || 0);
+                return lossesA - lossesB;
+            });
+            
+            const getLiveAvg = (pN) => {
+                if (!pN) return 0;
+                const n = cleanN(pN);
+                const hist = Array.isArray(mainData.history) 
+                    ? mainData.history.filter(x => x && cleanN(x.player) === n && x.mode === mode && !x.isNoShow).slice(-9)
+                    : [];
+                
+                const p = mode === 'SINGLES' 
+                    ? rosterSource.find(x => x && cleanN(x.name) === n) 
+                    : rosterSource.flatMap(t => t?.members || []).find(x => x && cleanN(x.name) === n);
+                    
+                return hist.length ? Math.round(hist.reduce((s, g) => s + g.score, 0) / hist.length) : (p ? Number(p.startAvg || 0) : 0);
+            };
+            
+            tState[mode].roster = finalSource.map((item, idx) => {
+                const target = (mode === 'DOUBLES' ? 90 : 150);
+                const getLiveHcp = (pN) => Math.max(0, Math.floor((target - getLiveAvg(pN)) * 0.9));
+                return {
+                    id: idx + 1, // Final seed sorting order assigned
+                    name: item.name,
+                    members: mode === 'DOUBLES' 
+                        ? (item.members || []).map(m => ({ name: m.name || 'Unknown Player', hcp: getLiveHcp(m.name || '') })) 
+                        : [{ name: item.name, hcp: getLiveHcp(item.name) }]
+                };
+            });
+            
+            await tSave();
+            render();
+            window.smAlert(`Successfully imported and seeded ${tState[mode].roster.length} entries based on standings.`);
+        } catch (error) {
+            console.error("Import operation failed: ", error);
+            window.smAlert("Import operation failed: " + error.message);
+        }
+    };
+
+    window.tImportRoster = () => {
+        const raw = document.getElementById('rosIn').value; if(!raw.trim()) return;
+        const teams = {};
+        raw.split('\n').filter(l => l.trim()).forEach(line => {
+            const cols = line.split(/\t|\|/).map(c => c.trim()); if(cols.length < 3) return;
+            const teamID = cols[0]; const name = cols[1]; const hcp = parseInt(cols[2]) || 0;
+            if(!teams[teamID]) teams[teamID] = { members: [] };
+            teams[teamID].members.push({ name: name, hcp: hcp });
+        });
+        tState[mode].roster = Object.keys(teams).map((id, idx) => ({ id: idx+1, name: teams[id].members.map(m => m.name).join('/'), members: teams[id].members }));
+        tSave(); window.smAlert("Teams Synchronized");
+    };
+    
+    window.tDelTeam = async (idx) => { 
+        if(await window.smConfirm("Delete Tournament Team?")) { 
+            tState[mode].roster.splice(idx,1); tSave(); render();
+        } 
+    };
+
+    window.tEditTeam = (idx) => {
+        const team = tState[mode].roster[idx];
+        const mod = document.getElementById('modal');
+        mod.style.display = 'block';
+        
+        let html = `
+        <div class="p-8 text-white max-md mx-auto">
+            <h2 class="text-2xl font-black text-sky-400 uppercase italic mb-6 text-center">Edit Team</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs uppercase text-zinc-400 font-bold mb-1">Team Name</label>
+                    <input id="editTeamName" type="text" value="${team.name}" class="w-full bg-zinc-900 border border-zinc-700 p-3 text-white font-bold outline-none">
+                </div>
+                <hr class="border-zinc-800 my-4" />
+                <div class="space-y-4">
+                    ${team.members.map((m, mIdx) => `
+                        <div class="p-3 bg-zinc-900 border border-zinc-800">
+                            <p class="text-[10px] font-black uppercase text-sky-500 mb-2">Player ${mIdx + 1}</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div class="col-span-2">
+                                    <label class="block text-[9px] uppercase text-zinc-500 font-bold">Name</label>
+                                    <input id="editPlayerName_${mIdx}" type="text" value="${m.name}" class="w-full bg-zinc-800 border border-zinc-700 p-2 text-xs font-bold outline-none text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-[9px] uppercase text-zinc-500 font-bold">HCP</label>
+                                    <input id="editPlayerHcp_${mIdx}" type="number" value="${m.hcp}" class="w-full bg-zinc-800 border border-zinc-700 p-2 text-xs font-bold outline-none text-white">
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+            <button onclick="window.tSaveEditTeam(${idx})" class="w-full bg-sky-500 text-black p-4 mt-6 font-black uppercase text-sm tracking-widest">Save Changes</button>
+            <button onclick="document.getElementById('modal').style.display='none'" class="w-full mt-4 text-zinc-500 font-bold uppercase text-[10px]">Cancel</button>
+        </div>`;
+        mod.innerHTML = html;
+    };
+
+    window.tSaveEditTeam = async (idx) => {
+        const team = tState[mode].roster[idx];
+        const newTeamName = document.getElementById('editTeamName').value.trim();
+        if(!newTeamName) return window.smAlert("Team name cannot be empty.");
+        
+        team.name = newTeamName;
+        team.members.forEach((m, mIdx) => {
+            const nameIn = document.getElementById(`editPlayerName_${mIdx}`).value.trim();
+            const hcpIn = parseInt(document.getElementById(`editPlayerHcp_${mIdx}`).value);
+            if(nameIn) m.name = nameIn;
+            if(!isNaN(hcpIn)) m.hcp = hcpIn;
+        });
+        
+        await tSave();
+        document.getElementById('modal').style.display = 'none';
+        render();
+    };
+
+    window.tChangeSeed = async (idx) => {
+        const roster = tState[mode].roster;
+        const currentSeed = idx + 1;
+        const val = await window.smPrompt(`Change seed for "${roster[idx].name}" (Current Seed: ${currentSeed}). Enter new seed (1 to ${roster.length}):`, currentSeed);
+        if (val === null) return;
+        const newSeed = parseInt(val);
+        if (isNaN(newSeed) || newSeed < 1 || newSeed > roster.length) {
+            return window.smAlert("Invalid seed placement. Please enter a number from 1 to " + roster.length);
+        }
+        const targetIdx = newSeed - 1;
+        if (targetIdx === idx) return;
+
+        const [movedTeam] = roster.splice(idx, 1);
+        roster.splice(targetIdx, 0, movedTeam);
+        
+        await tSave();
+        render();
+    };
+
+    window.tOpenMergeModal = () => {
+        const roster = tState[mode].roster;
+        if (roster.length < 2) return window.smAlert("At least 2 teams are required to merge players.");
+        const mod = document.getElementById('modal');
+        mod.style.display = 'block';
+        
+        let html = `
+        <div class="p-8 text-white max-w-lg mx-auto">
+            <h2 class="text-2xl font-black text-sky-400 uppercase italic mb-6 text-center">Merge Players from 2 Teams</h2>
+            
+            <div class="space-y-4">
+                <div class="bg-zinc-900 p-4 border border-zinc-800">
+                    <label class="block text-xs uppercase font-bold text-zinc-400 mb-2">Select Team A</label>
+                    <select id="mergeTeamA" onchange="window.updateMergePlayerOptions('A')" class="w-full bg-zinc-800 p-3 text-white border border-zinc-700 outline-none">
+                        <option value="">-- Choose Team A --</option>
+                        ${roster.map((t, i) => `<option value="${i}">${t.name}</option>`).join('')}
+                    </select>
+                    <div id="mergePlayersA" class="mt-3 space-y-2"></div>
+                </div>
+
+                <div class="bg-zinc-900 p-4 border border-zinc-800">
+                    <label class="block text-xs uppercase font-bold text-zinc-400 mb-2">Select Team B</label>
+                    <select id="mergeTeamB" onchange="window.updateMergePlayerOptions('B')" class="w-full bg-zinc-900 p-3 text-white border border-zinc-700 outline-none">
+                        <option value="">-- Choose Team B --</option>
+                        ${roster.map((t, i) => `<option value="${i}">${t.name}</option>`).join('')}
+                    </select>
+                    <div id="mergePlayersB" class="mt-3 space-y-2"></div>
+                </div>
+            </div>
+
+            <button onclick="window.submitMergePlayers()" class="w-full bg-sky-500 text-black p-4 mt-6 font-black uppercase text-sm tracking-widest">Create Merged Team</button>
+            <button onclick="document.getElementById('modal').style.display='none'" class="w-full mt-4 text-zinc-500 font-bold uppercase text-[10px]">Cancel</button>
+        </div>`;
+        mod.innerHTML = html;
+        window.updateMergePlayerOptions('A');
+        window.updateMergePlayerOptions('B');
+    };
+
+    window.updateMergePlayerOptions = (side) => {
+        const roster = tState[mode].roster;
+        const select = document.getElementById('mergeTeam' + side);
+        const container = document.getElementById('mergePlayers' + side);
+        if (!select || !container) return;
+        const idx = select.value;
+        if (idx === "") {
+            container.innerHTML = '';
+            return;
+        }
+        const team = roster[idx];
+        if (mode === 'SINGLES') {
+            container.innerHTML = `<input type="hidden" id="mergePlayerIdx${side}" value="0"> <p class="text-xs text-sky-400">Player: ${team.members[0].name} (HCP: ${team.members[0].hcp})</p>`;
+        } else {
+            container.innerHTML = `
+                <p class="text-[10px] uppercase text-zinc-500 font-bold mb-1">Select Player:</p>
+                ${team.members.map((m, mIdx) => `
+                    <label class="flex items-center gap-2 text-xs font-bold cursor-pointer">
+                        <input type="radio" name="mergeRadio${side}" value="${mIdx}" ${mIdx === 0 ? 'checked' : ''} class="accent-sky-500">
+                        <span>${m.name} (HCP: ${m.hcp})</span>
+                    </label>
+                `).join('')}
+            `;
+        }
+    };
+
+    window.submitMergePlayers = async () => {
+        const roster = tState[mode].roster;
+        const idxA = document.getElementById('mergeTeamA').value;
+        const idxB = document.getElementById('mergeTeamB').value;
+        if (idxA === "" || idxB === "") return window.smAlert("Please select both teams.");
+        if (idxA === idxB) return window.smAlert("Cannot merge players from the same team.");
+
+        const teamA = roster[idxA];
+        const teamB = roster[idxB];
+        
+        let mIdxA = 0;
+        let mIdxB = 0;
+        
+        if (mode === 'DOUBLES') {
+            const radiosA = document.getElementsByName('mergeRadioA');
+            const radiosB = document.getElementsByName('mergeRadioB');
+            for(let r of radiosA) { if(r.checked) mIdxA = parseInt(r.value); }
+            for(let r of radiosB) { if(r.checked) mIdxB = parseInt(r.value); }
+        }
+        
+        const playerA = teamA.members[mIdxA];
+        const playerB = teamB.members[mIdxB];
+        
+        const newTeam = {
+            id: Date.now(),
+            name: `${playerA.name} / ${playerB.name} (Merged)`,
+            isMerged: true,
+            members: [
+                { name: playerA.name, hcp: playerA.hcp },
+                { name: playerB.name, hcp: playerB.hcp }
+            ]
+        };
+        
+        tState[mode].roster.push(newTeam);
+        await tSave();
+        document.getElementById('modal').style.display = 'none';
+        render();
+        window.smAlert("Merged team created successfully.");
+    };
+    
+    window.initBracket = () => {
+        const modeTState = tState[mode];
+        if(modeTState.roster.length < 2) return window.smAlert("Add teams first");
+        const teams = [...modeTState.roster]; const size = Math.pow(2, Math.ceil(Math.log2(teams.length)));
+        const getSeedOrder = (n) => { let order = [0, 1]; for (let i = 2; i < n; i <<= 1) { let next = []; for (let j = 0; j < order.length; j++) { next.push(order[j]); next.push(i * 2 - 1 - order[j]); } order = next; } return order; };
+        const seedSequence = getSeedOrder(size);
+        const seeded = seedSequence.map(idx => teams[idx] || { name: 'BYE', isBye: true, id: idx+1, members: [{name:'BYE', hcp:0}, {name:'BYE', hcp:0}] });
+        modeTState.bracket = { winners: [], losers: [], mergedDecider: null }; const wRounds = Math.log2(size);
+        for (let i = 0; i < seeded.length; i += 2) modeTState.bracket.winners.push({ id: 'W1-M'+(i/2+1), t1: seeded[i], t2: seeded[i+1], win: null, s1: 0, s2: 0 });
+        for (let r = 2; r <= wRounds; r++) { let count = size / Math.pow(2, r); for (let m = 1; m <= count; m++) modeTState.bracket.winners.push({ id: `W${r}-M${m}`, t1: null, t2: null, win: null, s1: 0, s2: 0 }); }
+        let lMatches = size / 4; for (let r = 1; r <= (wRounds - 1) * 2; r++) { for (let m = 1; m <= lMatches; m++) { modeTState.bracket.losers.push({ id: `L${r}-M${m}`, t1: null, t2: null, win: null, s1: 0, s2: 0 }); } if (r % 2 === 0) lMatches /= 2; }
+        modeTState.bracket.winners.push({ id: `GF-M1`, t1: null, t2: null, win: null, s1: 0, s2: 0 });
+        
+        modeTState.bracket.winners.filter(m => m.id.startsWith('W1')).forEach(m => { 
+            if (m.t2?.isBye && !m.t1?.isBye) { 
+                m.win = m.t1.name; 
+                m.s2 = 'BYE'; 
+                tAdvance(m.id, m.t1, null); 
+            } else if (m.t1?.isBye && !m.t2?.isBye) { 
+                m.win = m.t2.name; 
+                m.s1 = 'BYE'; 
+                tAdvance(m.id, m.t2, null); 
+            } 
+        });
+        tSave();
+        render();
+    };
+
+    window.openMatch = (id) => {
+        const modeTState = tState[mode];
+        const m = [...modeTState.bracket.winners, ...modeTState.bracket.losers].find(x => x.id === id); if(!m || !m.t1 || !m.t2 || m.t1.isBye || m.t2.isBye) return;
+        if(m.win) { window.showSummary(id); return; }
+        
+        const mod = document.getElementById('modal'); 
+        mod.style.display = 'block';
+        mod.innerHTML = `
+        <div class="p-8 text-white max-w-md mx-auto">
+            <h2 class="text-2xl font-black text-sky-400 uppercase italic mb-8 text-center">Match Result: ${id}</h2>
+            <div class="space-y-6">
+                <div class="p-6 bg-zinc-900 border-2 border-zinc-800">
+                    <p class="text-[12px] font-black uppercase text-zinc-400 mb-2">${m.t1.name}</p>
+                    <input id="manTScore1" type="number" class="w-full bg-zinc-800 text-white p-4 font-bold text-lg outline-none border border-zinc-700" placeholder="Score">
+                </div>
+                <div class="p-6 bg-zinc-900 border-2 border-zinc-800">
+                    <p class="text-[12px] font-black uppercase text-zinc-400 mb-2">${m.t2.name}</p>
+                    <input id="manTScore2" type="number" class="w-full bg-zinc-800 text-white p-2 font-bold text-lg outline-none border border-zinc-700" placeholder="Score">
+                </div>
+            </div>
+            <button onclick="submitTManualMatch('${id}')" class="w-full bg-sky-500 text-black p-6 mt-8 font-black uppercase text-sm tracking-widest">Submit Result</button>
+            <button onclick="document.getElementById('modal').style.display='none'" class="w-full mt-4 text-zinc-500 font-bold uppercase text-[10px]">Cancel</button>
+        </div>`;
+    };
+
+    window.submitTManualMatch = async (id) => {
+        const s1 = parseInt(document.getElementById('manTScore1').value);
+        const s2 = parseInt(document.getElementById('manTScore2').value);
+        if (isNaN(s1) || isNaN(s2)) return window.smAlert("Enter valid scores for both teams.");
+        
+        const modeTState = tState[mode];
+        const m = [...modeTState.bracket.winners, ...modeTState.bracket.losers].find(x => x.id === id);
+        if(!m) return;
+        
+        m.s1 = s1;
+        m.s2 = s2;
+        
+        const winTeamName = s1 > s2 ? m.t1.name : m.t2.name;
+        const loseTeam = s1 > s2 ? m.t2 : m.t1;
+        const winTeam = s1 > s2 ? m.t1 : m.t2;
+        
+        m.win = winTeamName;
+        
+        tAdvance(id, winTeam, loseTeam);
+        
+        modeTState.matchHistory.push({
+            id: id,
+            t1Name: m.t1.name,
+            t2Name: m.t2.name,
+            s1: s1,
+            s2: s2,
+            win: winTeamName,
+            timestamp: Date.now(),
+            date: new Date().toLocaleDateString()
+        });
+
+        if (id === 'GF-M1' && winTeam && winTeam.isMerged) {
+            modeTState.bracket.mergedDecider = {
+                teamName: winTeam.name,
+                p1: winTeam.members[0],
+                p2: winTeam.members[1],
+                games: [
+                    { s1: null, s2: null, win: null },
+                    { s1: null, s2: null, win: null },
+                    { s1: null, s2: null, win: null }
+                ],
+                win: null
+            };
+        }
+        
+        document.getElementById('modal').style.display = 'none';
+        await tSave();
+        render();
+    };
+
+    window.showSummary = (id) => {
+        const modeTState = tState[mode];
+        const m = [...modeTState.bracket.winners, ...modeTState.bracket.losers].find(x => x.id === id);
+        if(!m) return;
+        const mod = document.getElementById('modal');
+        mod.style.display = 'block';
+        mod.innerHTML = `
+        <div class="p-8 text-white max-w-md mx-auto text-center">
+            <h2 class="text-2xl font-black text-sky-400 uppercase italic mb-4">Match Summary: ${id}</h2>
+            <div class="bg-zinc-900 border-2 border-zinc-800 p-6 mb-6">
+                <p class="text-xs uppercase text-zinc-400 mb-2">${m.t1.name} vs ${m.t2.name}</p>
+                <p class="text-5xl font-black">${m.s1} - ${m.s2}</p>
+                <p class="text-sky-400 font-black uppercase text-xs mt-4">Winner: ${m.win}</p>
+            </div>
+            <button onclick="document.getElementById('modal').style.display='none'" class="w-full bg-zinc-800 text-white p-4 font-bold uppercase text-xs">Close</button>
+        </div>`;
+    };
+
+    window.printTournamentScoreSheet = (timestamp) => {
+        const modeTState = tState[mode];
+        const h = (modeTState.matchHistory || []).find(x => String(x.timestamp) === String(timestamp));
+        if (!h) return;
+        const html = `
+            <div style="font-family: sans-serif; text-align: center; padding: 40px; color: black; background: white;">
+                <h1 style="text-transform: uppercase; margin-bottom: 20px;">Loon Pond Tournament</h1>
+                <p style="font-size: 14px; color: #666;">Date: ${h.date} | Match ID: ${h.id}</p>
+                <hr style="margin: 20px 0; border: 1px solid #ddd;"/>
+                <div style="display: flex; justify-content: space-around; font-size: 20px; font-weight: bold; margin: 30px 0;">
+                    <div>
+                        <p>${h.t1Name}</p>
+                        <p style="font-size: 40px; margin: 10px 0;">${h.s1}</p>
+                    </div>
+                    <div style="font-size: 30px; align-self: center; color: #aaa;">VS</div>
+                    <div>
+                        <p>${h.t2Name}</p>
+                        <p style="font-size: 40px; margin: 10px 0;">${h.s2}</p>
+                    </div>
+                </div>
+                <hr style="margin: 20px 0; border: 1px solid #ddd;"/>
+                <h2 style="text-transform: uppercase; color: #0ea5e9;">Winner: ${h.win}</h2>
+            </div>
+        `;
+        window.executePrint("Tournament Score Sheet", html);
+    };
+
+    window.openDeciderMatch = (gIdx) => {
+        const modeTState = tState[mode];
+        const md = modeTState.bracket.mergedDecider;
+        if (!md || md.win) return;
+        
+        const mod = document.getElementById('modal');
+        mod.style.display = 'block';
+        mod.innerHTML = `
+        <div class="p-8 text-white max-w-md mx-auto flex flex-col justify-center">
+            <h2 class="text-2xl font-black text-sky-400 uppercase italic mb-8 text-center">Championship Game ${gIdx + 1}</h2>
+            <div class="space-y-6">
+                <div class="p-6 bg-zinc-900 border-2 border-zinc-800">
+                    <p class="text-[12px] font-black uppercase text-zinc-400 mb-2">${md.p1.name} (HCP: ${md.p1.hcp})</p>
+                    <input id="deciderScore1" type="number" class="w-full bg-zinc-800 text-white p-4 font-bold text-lg outline-none border border-zinc-700" placeholder="Score">
+                </div>
+                <div class="p-6 bg-zinc-900 border-2 border-zinc-800">
+                    <p class="text-[12px] font-black uppercase text-zinc-400 mb-2">${md.p2.name} (HCP: ${md.p2.hcp})</p>
+                    <input id="deciderScore2" type="number" class="w-full bg-zinc-800 text-white p-2 font-bold text-lg outline-none border border-zinc-700" placeholder="Score">
+                </div>
+            </div>
+            <button onclick="window.submitDeciderMatch(${gIdx})" class="w-full bg-sky-500 text-black p-6 mt-8 font-black uppercase text-sm tracking-widest">Submit Score</button>
+            <button onclick="document.getElementById('modal').style.display='none'" class="w-full mt-4 text-zinc-500 font-bold uppercase text-[10px]">Cancel</button>
+        </div>`;
+    };
+
+    window.submitDeciderMatch = async (gIdx) => {
+        const s1 = parseInt(document.getElementById('deciderScore1').value);
+        const s2 = parseInt(document.getElementById('deciderScore2').value);
+        if (isNaN(s1) || isNaN(s2)) return window.smAlert("Enter valid scores for both players.");
+        if (s1 === s2) return window.smAlert("Scores cannot be tied.");
+        
+        const modeTState = tState[mode];
+        const md = modeTState.bracket.mergedDecider;
+        if (!md) return;
+        
+        const g = md.games[gIdx];
+        g.s1 = s1;
+        g.s2 = s2;
+        g.win = s1 > s2 ? md.p1.name : md.p2.name;
+        
+        modeTState.matchHistory.push({
+            id: `DECIDER-G${gIdx+1}`,
+            t1Name: md.p1.name,
+            t2Name: md.p2.name,
+            s1: s1,
+            s2: s2,
+            win: g.win,
+            timestamp: Date.now() + gIdx,
+            date: new Date().toLocaleDateString()
+        });
+        
+        const winsP1 = md.games.filter(x => x.win === md.p1.name).length;
+        const winsP2 = md.games.filter(x => x.win === md.p2.name).length;
+        
+        if (winsP1 >= 2) {
+            md.win = md.p1.name;
+        } else if (winsP2 >= 2) {
+            md.win = md.p2.name;
+        }
+        
+        document.getElementById('modal').style.display = 'none';
+        await tSave();
+        render();
+    };
+
+    function tAdvance(mid, winner, loser) {
+        const modeTState = tState[mode];
+        const b = modeTState.bracket; const parts = mid.split('-'); const prefix = parts[0][0]; const r = parseInt(parts[0].substring(1)) || 0; const mIdx = parseInt(parts[1].substring(1));
+        const wRounds = Math.log2(Math.pow(2, Math.ceil(Math.log2(modeTState.roster.length))));
+        if(prefix === 'W'){
+            const nextW = b.winners.find(x => x.id === `W${r+1}-M${Math.ceil(mIdx/2)}`);
+            if(nextW) { if(mIdx % 2 !== 0) nextW.t1 = winner; else nextW.t2 = winner; }
+            else if (r === wRounds) { const gf = b.winners.find(x => x.id === 'GF-M1'); if(gf) gf.t1 = winner; }
+            if (loser && !loser.isBye) {
+                if (r === 1) { 
+                    const targetL = b.losers.find(x => x.id === `L1-M${Math.ceil(mIdx/2)}`); 
+                    if (targetL) { if (mIdx % 2 !== 0) targetL.t1 = winner; else targetL.t2 = loser; } 
+                }
+                else { const targetL = b.losers.find(x => x.id === `L${(r - 1) * 2}-M${mIdx}`); if (targetL) targetL.t2 = loser; }
+            }
+        } else if (prefix === 'L') {
+            const maxLR = (wRounds - 1) * 2;
+            if (r < maxLR) {
+                if (r % 2 !== 0) {
+                    const nextL = b.losers.find(x => x.id === `L${r+1}-M${mIdx}`);
+                    if (nextL) nextL.t1 = winner;
+                } else {
+                    const nextL = b.losers.find(x => x.id === `L${r+1}-M${Math.ceil(mIdx/2)}`);
+                    if (nextL) { if (mIdx % 2 !== 0) nextL.t1 = winner; else nextL.t2 = winner; }
+                }
+            } else { const gf = b.winners.find(x => x.id === 'GF-M1'); if(gf) gf.t2 = winner; }
+        }
+        let changed = true; while(changed) {
+            changed = false; [...b.winners, ...b.losers].forEach(m => {
+                if(!m.win && m.t1 && m.t2) {
+                    if(m.t1.isBye) { m.win = m.t2.name; m.s1 = 'BYE'; tAdvance(m.id, m.t2, null); changed = true; }
+                    else if(m.t2.isBye) { m.win = m.t1.name; m.s2 = 'BYE'; tAdvance(m.id, m.t1, null); changed = true; }
+                }
+            });
+        }
+    }
+
+    function renderCard(m) {
+        if (!m) return '';
+        const t1Name = m.t1 ? m.t1.name : 'TBD';
+        const t2Name = m.t2 ? m.t2.name : 'TBD';
+        const s1 = m.s1 !== undefined && m.s1 !== null ? m.s1 : '';
+        const s2 = m.s2 !== undefined && m.s2 !== null ? m.s2 : '';
+        
+        const t1WinClass = m.win && m.win === t1Name ? 'win' : '';
+        const t2WinClass = m.win && m.win === t2Name ? 'win' : '';
+        
+        return `
+            <div class="match-card" onclick="window.openMatch('${m.id}')">
+                <div class="text-[9px] text-zinc-500 px-3 pt-2 font-bold">${m.id}</div>
+                <div class="team-line ${t1WinClass}">
+                    <span class="truncate max-w-[120px]">${t1Name}</span>
+                    <span class="score-box">${s1}</span>
+                </div>
+                <div class="team-line ${t2WinClass}">
+                    <span class="truncate max-w-[120px]">${t2Name}</span>
+                    <span class="score-box">${s2}</span>
+                </div>
+            </div>
+        `;
+    }
+
+    function render() {
+        document.getElementById('modeS').className = mode === 'SINGLES' ? "mode-btn-active text-[10px] px-4 py-2 transition font-bold uppercase" : "text-[10px] px-4 py-2 rounded transition font-bold uppercase";
+        document.getElementById('modeD').className = mode === 'DOUBLES' ? "mode-btn-active text-[10px] px-4 py-2 transition font-bold uppercase" : "text-[10px] px-4 py-2 rounded transition font-bold uppercase";
+        
+        ['BRACKET', 'ROSTER', 'HISTORY', 'MANAGE'].forEach(t => { 
+            const el = document.getElementById('tab'+t); 
+            if(el) { 
+                el.className = `flex-1 py-6 text-[11px] font-black uppercase tracking-widest ${tView===t?'tab-active':'text-zinc-500'}`; 
+            } 
+        });
+
+        const modeTState = tState[mode];
+        const content = document.getElementById('viewContent');
+        const zoomBar = document.getElementById('zoomBar');
+
+        if (tView === 'BRACKET' && modeTState.bracket) {
+            zoomBar.style.display = 'flex';
+        } else {
+            zoomBar.style.display = 'none';
+        }
+
+        if (tView === 'ROSTER') {
+            content.innerHTML = `
+                <div class="p-4 text-white">
+                    <div class="flex gap-2 mb-4">
+                        <button onclick="importTFromMainProgram()" class="flex-1 bg-sky-700 text-white p-4 font-black uppercase text-xs rounded-xl">Import From Standings</button>
+                        <button onclick="window.tOpenMergeModal()" class="flex-1 bg-sky-500 text-black p-4 font-black uppercase text-xs rounded-xl">Merge Players from 2 Teams</button>
+                    </div>
+                    <textarea id="rosIn" class="w-full h-40 bg-zinc-900 border-2 border-zinc-800 p-4 text-xs text-white rounded-2xl" placeholder="Paste standings file contents here..."></textarea>
+                    
+                    <div class="flex gap-2 mt-4">
+                        <button onclick="window.importFromTextFile()" class="flex-1 bg-sky-500 text-black p-5 font-black uppercase text-sm rounded-2xl">Import Pasted Standings File</button>
+                        <button onclick="tImportRoster()" class="flex-1 bg-zinc-800 text-white p-5 font-black uppercase text-sm rounded-2xl">Sync Manual Roster Input</button>
+                    </div>
+                    
+                    <div class="mt-8 space-y-2">
+                        ${modeTState.roster.map((t, i) => `
+                            <div class="p-4 bg-zinc-900 rounded-xl flex justify-between items-center border border-zinc-800 ${t.isMerged ? 'border-sky-500/50' : ''}">
+                                <div>
+                                    <b>Seed ${i + 1}: ${t.name}</b>
+                                    ${t.isMerged ? '<span class="ml-2 text-[9px] bg-sky-500 text-black px-1.5 py-0.5 font-bold uppercase tracking-widest rounded-full">Merged</span>' : ''}
+                                    <div class="text-[10px] text-zinc-400 mt-1">
+                                        ${t.members.map(m => `${m.name} (HCP: ${m.hcp})`).join(' / ')}
+                                    </div>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button onclick="window.tChangeSeed(${i})" class="text-sky-400 font-black uppercase text-[12px] hover:underline px-2 py-1">Seed</button>
+                                    <button onclick="window.tEditTeam(${i})" class="text-sky-400 font-black uppercase text-[12px] hover:underline px-2 py-1">Edit</button>
+                                    <button onclick="tDelTeam(${i})" class="text-red-500 font-black uppercase text-[12px] hover:underline px-2 py-1">Del</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        } else if (tView === 'BRACKET') {
+            if (!modeTState.bracket) {
+                content.innerHTML = `<div class="mt-20 text-center"><button onclick="initBracket()" class="bg-sky-500 text-black px-12 py-5 rounded-2xl font-black text-sm uppercase">Initialize Bracket</button></div>`;
+            } else {
+                const size = Math.pow(2, Math.ceil(Math.log2(modeTState.roster.length))); const wRounds = Math.log2(size);
+                let bracketHtml = `<div class="bracket-outer">`;
+                bracketHtml += `<div class="bracket-section-header">Winners Bracket</div><div class="bracket-scale-layer" style="transform: scale(${bScale});"><div class="bracket-row-scroll">`;
+                for (let r = 1; r <= wRounds; r++) bracketHtml += `<div class="round-col"><div class="round-title">Winners R${r}</div>${modeTState.bracket.winners.filter(x => x.id.startsWith('W' + r)).map(m => renderCard(m)).join('')}</div>`;
+                bracketHtml += `</div><div class="bracket-section-header">Finals</div><div class="finals-center-box"><div class="round-col" style="min-width:250px;">${modeTState.bracket.winners.filter(x => x.id.startsWith('GF')).map(m => renderCard(m)).join('')}</div></div><div class="bracket-section-header">Losers Bracket</div><div class="bracket-row-scroll">`;
+                for (let r = 1; r <= (wRounds * 2 - 2); r++) bracketHtml += `<div class="round-col"><div class="round-title">Losers R${r}</div>${modeTState.bracket.losers.filter(x => x.id.startsWith('L' + r)).map(m => renderCard(m)).join('')}</div>`;
+                bracketHtml += `</div>`;
+                
+                if (modeTState.bracket.mergedDecider) {
+                    const md = modeTState.bracket.mergedDecider;
+                    let mdHtml = `
+                        <div class="mt-8 border-t border-dashed border-sky-500/30 pt-6">
+                            <div class="bracket-section-header bg-sky-900 text-sky-300">Merged Team Championship Decider (Best of 3)</div>
+                            <div class="flex flex-col items-center justify-center p-6 bg-zinc-950 border border-sky-500/20">
+                                <p class="text-xs uppercase font-black text-sky-400 mb-4 tracking-wider">${md.teamName} Split Decider</p>
+                                <div class="flex flex-wrap gap-4 justify-center">
+                    `;
+                    md.games.forEach((g, gIdx) => {
+                        const isPlayable = gIdx === 0 || md.games[gIdx - 1].win !== null;
+                        const cardBg = g.win ? 'bg-sky-950/40 border-sky-500' : (isPlayable ? 'bg-zinc-900 hover:border-zinc-600 cursor-pointer' : 'opacity-40 pointer-events-none bg-zinc-900');
+                        const p1Class = g.win === md.p1.name ? 'text-sky-300 font-bold' : '';
+                        const p2Class = g.win === md.p2.name ? 'text-sky-300 font-bold' : '';
+                        
+                        mdHtml += `
+                            <div class="border p-4 rounded-xl min-w-[160px] text-center ${cardBg}" ${isPlayable && !md.win ? `onclick="window.openDeciderMatch(${gIdx})"` : ''}>
+                                <p class="text-[9px] uppercase font-bold text-zinc-500 mb-2">Game ${gIdx + 1}</p>
+                                <div class="flex justify-between items-center text-xs mb-1 ${p1Class}">
+                                    <span>${md.p1.name}</span>
+                                    <span class="bg-black px-2 py-1 rounded text-[10px]">${g.s1 !== null ? g.s1 : '-'}</span>
+                                </div>
+                                <div class="flex justify-between items-center text-xs ${p2Class}">
+                                    <span>${md.p2.name}</span>
+                                    <span class="bg-black px-2 py-1 rounded text-[10px]">${g.s2 !== null ? g.s2 : '-'}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    mdHtml += `</div>`;
+                    
+                    if (md.win) {
+                        mdHtml += `
+                            <div class="mt-6 text-center">
+                                <p class="text-xs uppercase font-black text-zinc-500">Absolute Champion</p>
+                                <p class="text-2xl font-black text-sky-400 uppercase italic mt-1">${md.win}</p>
+                            </div>
+                        `;
+                    }
+                    
+                    mdHtml += `</div></div>`;
+                    bracketHtml += mdHtml;
+                }
+                
+                bracketHtml += `</div></div>`; 
+                content.innerHTML = bracketHtml;
+            }
+        } else if (tView === 'HISTORY') {
+            const tHistoryHtml = (modeTState.matchHistory || []).slice().reverse().map(h => `<div class="bg-zinc-900 text-white p-3 shadow mb-3 font-black uppercase text-xs border-l-4 border-sky-500"><span><span class="text-sky-400">[TOURNAMENT]</span> ${h.date} - ${h.t1Name} vs ${h.t2Name} (${h.s1}-${h.s2})</span><button onclick="window.printTournamentScoreSheet('${h.timestamp}')" class="text-sky-400 float-right no-print ml-2">Print</button><button onclick="window.showSummary('${h.id}')" class="text-zinc-400 float-right no-print">View</button></div>`).join('') || `<p class="p-10 text-center opacity-40 italic text-zinc-500">No tournament matches found</p>`;
+            content.innerHTML = `<div class="p-4"><h2 class="text-sky-500 font-black italic uppercase mb-4">Tournament Match History</h2>${tHistoryHtml}</div>`;
+        } else if (tView === 'MANAGE') {
+            content.innerHTML = `<div class="p-10"><button onclick="window.wipeTournament()" class="w-full bg-red-600 p-8 rounded-2xl font-black uppercase text-lg shadow-2xl">Wipe All Tournament Data</button></div>`;
+        }
+    }
+
+    render();
+</script>
+</body>
+</html>

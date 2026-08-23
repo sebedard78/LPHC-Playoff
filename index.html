@@ -31,6 +31,20 @@
     .team-line.win { background: #083344; color: #22d3ee; }
     .score-box { background: #000; color: #fff; padding: 4px 8px; border-radius: 6px; min-width: 30px; text-align: center; }
 
+    /* FULLSCREEN BRACKET RENDERING RULES */
+    body.fullscreen-active .no-fullscreen { display: none !important; }
+    body.fullscreen-active .bracket-outer { 
+        position: fixed !important; 
+        top: 0 !important; 
+        left: 0 !important; 
+        width: 100vw !important; 
+        height: 100vh !important; 
+        z-index: 4000 !important; 
+        background: #020617 !important;
+    }
+    .exit-fullscreen-float { display: none; }
+    body.fullscreen-active .exit-fullscreen-float { display: flex; }
+
     /* CUSTOM DIALOG STYLES */
     #customDialog { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 9999; align-items: center; justify-content: center; padding: 20px; }
     .dialog-box { background: #18181b; border: 2px solid #3f3f46; width: 100%; max-width: 400px; padding: 24px; color: white; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
@@ -44,7 +58,7 @@
 <div id="modal"></div>
 <div id="customDialog"></div>
 
-<header class="bg-black text-white p-4 shadow-2xl flex justify-between items-center border-b-4 border-sky-500 no-print">
+<header class="bg-black text-white p-4 shadow-2xl flex justify-between items-center border-b-4 border-sky-500 no-print no-fullscreen">
     <div class="flex items-center gap-3">
         <img src="logo.jpg" alt="Logo" class="w-10 h-10 object-contain">
         <h1 class="text-xl font-black italic uppercase tracking-tighter text-white">Loon Pond Tournament Hub</h1>
@@ -55,18 +69,19 @@
     </div>
 </header>
 
-<nav id="navBar" class="flex bg-zinc-950 border-b border-zinc-900 sticky top-0 z-50 overflow-x-auto no-print">
+<nav id="navBar" class="flex bg-zinc-950 border-b border-zinc-900 sticky top-0 z-50 overflow-x-auto no-print no-fullscreen">
     <button onclick="setTView('BRACKET')" id="tabBRACKET" class="flex-1 py-6 text-[11px] font-black uppercase tracking-widest text-zinc-400">Bracket</button>
     <button onclick="setTView('ROSTER')" id="tabROSTER" class="flex-1 py-6 text-[11px] font-black uppercase tracking-widest text-zinc-400">Roster</button>
     <button onclick="setTView('HISTORY')" id="tabHISTORY" class="flex-1 py-6 text-[11px] font-black uppercase tracking-widest text-zinc-400">History</button>
     <button onclick="setTView('MANAGE')" id="tabMANAGE" class="flex-1 py-6 text-[11px] font-black uppercase tracking-widest text-zinc-400">Manage</button>
 </nav>
 
-<div id="zoomBar" class="flex gap-2 p-3 bg-zinc-900 border-b border-zinc-800 no-print justify-center items-center" style="display: none;">
+<div id="zoomBar" class="flex gap-2 p-3 bg-zinc-900 border-b border-zinc-800 no-print no-fullscreen justify-center items-center" style="display: none;">
     <button onclick="window.zoomB(0.1)" class="bg-zinc-800 text-white px-5 py-2 text-sm font-black border border-zinc-700 hover:bg-zinc-700">+</button>
     <button onclick="window.zoomB(-0.1)" class="bg-zinc-800 text-white px-5 py-2 text-sm font-black border border-zinc-700 hover:bg-zinc-700">-</button>
     <button onclick="window.zoomB('reset')" class="bg-zinc-800 text-white px-5 py-2 text-[10px] uppercase font-black border border-zinc-700 hover:bg-zinc-700">Reset</button>
     <button onclick="window.printBracket()" class="bg-sky-700 text-white px-5 py-2 text-[10px] uppercase font-black border border-sky-800 hover:bg-sky-600 ml-2">Print Bracket</button>
+    <button onclick="window.toggleFullscreen()" class="bg-sky-500 text-black px-5 py-2 text-[10px] uppercase font-black border border-sky-600 hover:bg-sky-400 ml-2">Full Screen</button>
 </div>
 
 <main id="viewContent" class="p-2 max-w-6xl mx-auto no-print"></main>
@@ -184,6 +199,11 @@
         await tSave(); 
         render();
         window.smAlert("Tournament data wiped successfully.");
+    };
+
+    window.toggleFullscreen = () => {
+        document.body.classList.toggle('fullscreen-active');
+        render();
     };
 
     // Parser for Standing text file exports
@@ -467,6 +487,9 @@
                     });
                 }
             }
+
+            // Check if stats are already on rosterSource
+            const rosterHasStats = rosterSource.some(t => findStatInObject(t, 'points') > 0 || findStatInObject(t, 'wins') > 0);
 
             // Dynamic team-stats lookup matcher
             const findTeamStats = (teamName) => {
@@ -1120,6 +1143,16 @@
             } else {
                 const size = Math.pow(2, Math.ceil(Math.log2(modeTState.roster.length))); const wRounds = Math.log2(size);
                 let bracketHtml = `<div class="bracket-outer">`;
+                
+                // Exit Fullscreen Floating UI HUD panel
+                bracketHtml += `
+                    <div class="exit-fullscreen-float flex gap-2 fixed bottom-5 right-5 z-[5000]">
+                        <button onclick="window.zoomB(0.1)" class="bg-zinc-900 border border-zinc-700 text-white px-4 py-3 font-bold hover:bg-zinc-800">+</button>
+                        <button onclick="window.zoomB(-0.1)" class="bg-zinc-900 border border-zinc-700 text-white px-4 py-3 font-bold hover:bg-zinc-800">-</button>
+                        <button onclick="window.toggleFullscreen()" class="bg-sky-500 text-black px-6 py-3 font-black uppercase text-xs tracking-wider shadow-2xl hover:bg-sky-400">Exit Full Screen</button>
+                    </div>
+                `;
+
                 bracketHtml += `<div class="bracket-section-header">Winners Bracket</div><div class="bracket-scale-layer" style="transform: scale(${bScale});"><div class="bracket-row-scroll">`;
                 for (let r = 1; r <= wRounds; r++) bracketHtml += `<div class="round-col"><div class="round-title">Winners R${r}</div>${modeTState.bracket.winners.filter(x => x.id.startsWith('W' + r)).map(m => renderCard(m)).join('')}</div>`;
                 bracketHtml += `</div><div class="bracket-section-header">Finals</div><div class="finals-center-box"><div class="round-col" style="min-width:250px;">${modeTState.bracket.winners.filter(x => x.id.startsWith('GF')).map(m => renderCard(m)).join('')}</div></div><div class="bracket-section-header">Losers Bracket</div><div class="bracket-row-scroll">`;

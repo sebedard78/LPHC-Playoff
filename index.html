@@ -4,6 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Loon Pond Stat Master Tournament Hub</title>
+    
+    <!-- Link to Web App Manifest -->
+    <link rel="manifest" href="manifest.json">
+
+    <!-- Apple Mobile Web App Capability (Fallback for iOS Standalone Mode) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="LP Tourney">
+    
+    <!-- Generic Mobile Web App Capability -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0ea5e9">
+
+    <!-- App Icon for iOS devices -->
+    <link rel="apple-touch-icon" href="logo.jpg">
+
     <script src="https://cdn.tailwindcss.com"></script>
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Roboto+Condensed:wght@400;700&display=swap');
@@ -201,10 +217,51 @@
         window.smAlert("Tournament data wiped successfully.");
     };
 
-    window.toggleFullscreen = () => {
-        document.body.classList.toggle('fullscreen-active');
+    window.toggleFullscreen = async () => {
+        const body = document.body;
+        const isFullScreenActive = body.classList.contains('fullscreen-active');
+        
+        try {
+            if (!isFullScreenActive) {
+                const docEl = document.documentElement;
+                if (docEl.requestFullscreen) {
+                    await docEl.requestFullscreen();
+                } else if (docEl.webkitRequestFullscreen) { /* Safari */
+                    await docEl.webkitRequestFullscreen();
+                } else if (docEl.msRequestFullscreen) { /* IE11 */
+                    await docEl.msRequestFullscreen();
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    await document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) { /* Safari */
+                    await document.webkitExitFullscreen();
+                } else if (document.msExitFullscreen) { /* IE11 */
+                    await document.msExitFullscreen();
+                }
+            }
+        } catch (err) {
+            console.log("Device fullscreen request bypassed: ", err);
+        }
+
+        body.classList.toggle('fullscreen-active');
         render();
     };
+
+    // Native Esc key fullscreen synchronization listeners
+    const syncFullscreenState = () => {
+        const isNativeFS = !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+        const body = document.body;
+        if (isNativeFS) {
+            body.classList.add('fullscreen-active');
+        } else {
+            body.classList.remove('fullscreen-active');
+        }
+        render();
+    };
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenState);
+    document.addEventListener('msfullscreenchange', syncFullscreenState);
 
     // Parser for Standing text file exports
     window.importFromTextFile = async () => {
@@ -1216,6 +1273,15 @@
     }
 
     render();
+
+    // Register Background PWA Service Worker for Offline capability support
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => console.log('PWA Service Worker registered successfully', reg))
+                .catch(err => console.error('PWA Service Worker registration failed', err));
+        });
+    }
 </script>
 </body>
 </html>

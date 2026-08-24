@@ -98,9 +98,10 @@
     <button onclick="window.zoomB('reset')" class="bg-zinc-800 text-white px-5 py-2 text-[10px] uppercase font-black border border-zinc-700 hover:bg-zinc-700">Reset</button>
     <button onclick="window.printBracket()" class="bg-sky-700 text-white px-5 py-2 text-[10px] uppercase font-black border border-sky-800 hover:bg-sky-600 ml-2">Print Bracket</button>
     <button onclick="window.toggleFullscreen()" class="bg-sky-500 text-black px-5 py-2 text-[10px] uppercase font-black border border-sky-600 hover:bg-sky-400 ml-2">Full Screen</button>
+    <button onclick="window.openTVDisplay()" class="bg-indigo-700 text-white px-5 py-2 text-[10px] uppercase font-black border border-indigo-800 hover:bg-indigo-600 ml-2">TV Display</button>
 </div>
 
-<main id="viewContent" class="p-2 max-w-6xl mx-auto no-print"></main>
+<div id="viewContent" class="p-2 max-w-6xl mx-auto no-print"></div>
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
@@ -128,6 +129,25 @@
     let mode = 'DOUBLES';
     let tView = 'BRACKET';
     let bScale = 1.0;
+
+    // Check on startup if URL hash is configured for a secondary television screen
+    let isTvMode = window.location.hash === '#tv';
+    if (isTvMode) {
+        tView = 'BRACKET';
+        document.body.classList.add('fullscreen-active');
+    }
+
+    // Monitor hash changes dynamically
+    window.addEventListener('hashchange', () => {
+        isTvMode = window.location.hash === '#tv';
+        if (isTvMode) {
+            tView = 'BRACKET';
+            document.body.classList.add('fullscreen-active');
+        } else {
+            document.body.classList.remove('fullscreen-active');
+        }
+        render();
+    });
 
     const dBox = document.getElementById('customDialog');
     window.smAlert = (msg) => {
@@ -246,6 +266,11 @@
 
         body.classList.toggle('fullscreen-active');
         render();
+    };
+
+    window.openTVDisplay = () => {
+        const url = window.location.pathname + '#tv';
+        window.open(url, '_blank', 'width=1280,height=720,menubar=no,status=no,toolbar=no');
     };
 
     // Native Esc key fullscreen synchronization listeners
@@ -767,7 +792,7 @@
         mod.style.display = 'block';
         
         let html = `
-        <div class="p-8 text-white max-w-lg mx-auto">
+        <div class="p-8 text-white max-lg mx-auto flex flex-col justify-center">
             <h2 class="text-2xl font-black text-sky-400 uppercase italic mb-6 text-center">Merge Players from 2 Teams</h2>
             
             <div class="space-y-4">
@@ -782,7 +807,7 @@
 
                 <div class="bg-zinc-900 p-4 border border-zinc-800">
                     <label class="block text-xs uppercase font-bold text-zinc-400 mb-2">Select Team B</label>
-                    <select id="mergeTeamB" onchange="window.updateMergePlayerOptions('B')" class="w-full bg-zinc-900 p-3 text-white border border-zinc-700 outline-none">
+                    <select id="mergeTeamB" onchange="window.updateMergePlayerOptions('B')" class="w-full bg-zinc-800 p-3 text-white border border-zinc-700 outline-none">
                         <option value="">-- Choose Team B --</option>
                         ${roster.map((t, i) => `<option value="${i}">${t.name}</option>`).join('')}
                     </select>
@@ -790,12 +815,10 @@
                 </div>
             </div>
 
-            <button onclick="window.submitMergePlayers()" class="w-full bg-sky-500 text-black p-4 mt-6 font-black uppercase text-sm tracking-widest">Create Merged Team</button>
+            <button onclick="window.submitMergePlayers()" class="w-full bg-sky-500 text-black p-6 mt-8 font-black uppercase text-sm tracking-widest">Create Merged Team</button>
             <button onclick="document.getElementById('modal').style.display='none'" class="w-full mt-4 text-zinc-500 font-bold uppercase text-[10px]">Cancel</button>
         </div>`;
         mod.innerHTML = html;
-        window.updateMergePlayerOptions('A');
-        window.updateMergePlayerOptions('B');
     };
 
     window.updateMergePlayerOptions = (side) => {
@@ -900,7 +923,7 @@
         const mod = document.getElementById('modal'); 
         mod.style.display = 'block';
         mod.innerHTML = `
-        <div class="p-8 text-white max-w-md mx-auto">
+        <div class="p-8 text-white max-w-md mx-auto flex flex-col justify-center">
             <h2 class="text-2xl font-black text-sky-400 uppercase italic mb-8 text-center">Match Result: ${id}</h2>
             <div class="space-y-6">
                 <div class="p-6 bg-zinc-900 border-2 border-zinc-800">

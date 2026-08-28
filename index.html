@@ -47,7 +47,7 @@
     .team-line.win { background: #083344; color: #22d3ee; }
     .score-box { background: #000; color: #fff; padding: 4px 8px; border-radius: 6px; min-width: 30px; text-align: center; }
 
-    /* FULLSCREEN BRACKET RENDERING RULES */
+    /* FULLSCREEN & TV BRACKET RENDERING RULES */
     body.fullscreen-active .no-fullscreen { display: none !important; }
     body.fullscreen-active .bracket-outer { 
         position: fixed !important; 
@@ -60,6 +60,13 @@
     }
     .exit-fullscreen-float { display: none; }
     body.fullscreen-active .exit-fullscreen-float { display: flex; }
+
+    /* Compact layout modifications for TV / Projector landscape fits */
+    .bracket-outer.tv-layout .round-col { gap: 10px !important; min-width: 90px !important; }
+    .bracket-outer.tv-layout .round-title { font-size: 8px !important; margin-bottom: 4px !important; }
+    .bracket-outer.tv-layout .match-card { border-radius: 6px !important; border-width: 1px !important; }
+    .bracket-outer.tv-layout .team-line { padding: 4px 6px !important; font-size: 9px !important; }
+    .bracket-outer.tv-layout .score-box { padding: 1px 4px !important; border-radius: 3px !important; min-width: 18px !important; font-size: 9px !important; }
 
     /* CUSTOM DIALOG STYLES */
     #customDialog { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 9999; align-items: center; justify-content: center; padding: 20px; }
@@ -101,7 +108,7 @@
     <button onclick="window.openTVDisplay()" class="bg-indigo-700 text-white px-5 py-2 text-[10px] uppercase font-black border border-indigo-800 hover:bg-indigo-600 ml-2">TV Display</button>
 </div>
 
-<div id="viewContent" class="p-2 max-w-6xl mx-auto no-print"></div>
+<main id="viewContent" class="p-2 max-w-6xl mx-auto no-print"></main>
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
@@ -273,6 +280,31 @@
         window.open(url, '_blank', 'width=1280,height=720,menubar=no,status=no,toolbar=no');
     };
 
+    // Responsive TV auto-fit bounding zoom engine
+    window.autoFitBracket = () => {
+        if (!isTvMode && !document.body.classList.contains('fullscreen-active')) return;
+        
+        const outer = document.querySelector('.bracket-outer');
+        const layer = document.querySelector('.bracket-scale-layer');
+        if (!outer || !layer) return;
+        
+        // Reset scale momentarily to measure bounds
+        layer.style.transform = 'none';
+        
+        const outerW = outer.clientWidth;
+        const outerH = outer.clientHeight;
+        const layerW = layer.scrollWidth;
+        const layerH = layer.scrollHeight;
+        
+        const ratioW = (outerW - 20) / layerW;
+        const ratioH = (outerH - 20) / layerH;
+        
+        // Use the smaller ratio to guarantee zero clipping
+        bScale = Math.max(0.2, Math.min(ratioW, ratioH, 1.2));
+        
+        layer.style.transform = `scale(${bScale})`;
+    };
+
     // Native Esc key fullscreen synchronization listeners
     const syncFullscreenState = () => {
         const isNativeFS = !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
@@ -287,6 +319,11 @@
     document.addEventListener('fullscreenchange', syncFullscreenState);
     document.addEventListener('webkitfullscreenchange', syncFullscreenState);
     document.addEventListener('msfullscreenchange', syncFullscreenState);
+    window.addEventListener('resize', () => {
+        if (isTvMode || document.body.classList.contains('fullscreen-active')) {
+            window.autoFitBracket();
+        }
+    });
 
     // Parser for Standing text file exports
     window.importFromTextFile = async () => {
@@ -807,7 +844,7 @@
 
                 <div class="bg-zinc-900 p-4 border border-zinc-800">
                     <label class="block text-xs uppercase font-bold text-zinc-400 mb-2">Select Team B</label>
-                    <select id="mergeTeamB" onchange="window.updateMergePlayerOptions('B')" class="w-full bg-zinc-800 p-3 text-white border border-zinc-700 outline-none">
+                    <select id="mergeTeamB" onchange="window.updateMergePlayerOptions('B')" class="w-full bg-zinc-900 p-3 text-white border border-zinc-700 outline-none">
                         <option value="">-- Choose Team B --</option>
                         ${roster.map((t, i) => `<option value="${i}">${t.name}</option>`).join('')}
                     </select>
@@ -918,12 +955,19 @@
     window.openMatch = (id) => {
         const modeTState = tState[mode];
         const m = [...modeTState.bracket.winners, ...modeTState.bracket.losers].find(x => x.id === id); if(!m || !m.t1 || !m.t2 || m.t1.isBye || m.t2.isBye) return;
+        
+        // In TV Mode, standard scoring updates are deactivated to protect screen layout
+        if (isTvMode) {
+            if (m.win) { window.showSummary(id); }
+            return;
+        }
+
         if(m.win) { window.showSummary(id); return; }
         
         const mod = document.getElementById('modal'); 
         mod.style.display = 'block';
         mod.innerHTML = `
-        <div class="p-8 text-white max-w-md mx-auto flex flex-col justify-center">
+        <div class="p-8 text-white max-w-md mx-auto">
             <h2 class="text-2xl font-black text-sky-400 uppercase italic mb-8 text-center">Match Result: ${id}</h2>
             <div class="space-y-6">
                 <div class="p-6 bg-zinc-900 border-2 border-zinc-800">
@@ -1222,70 +1266,86 @@
                 content.innerHTML = `<div class="mt-20 text-center"><button onclick="initBracket()" class="bg-sky-500 text-black px-12 py-5 rounded-2xl font-black text-sm uppercase">Initialize Bracket</button></div>`;
             } else {
                 const size = Math.pow(2, Math.ceil(Math.log2(modeTState.roster.length))); const wRounds = Math.log2(size);
-                let bracketHtml = `<div class="bracket-outer">`;
+                
+                let bracketHtml = `<div class="bracket-outer ${isTvMode ? 'tv-layout' : ''}">`;
                 
                 // Exit Fullscreen Floating UI HUD panel
                 bracketHtml += `
                     <div class="exit-fullscreen-float flex gap-2 fixed bottom-5 right-5 z-[5000]">
                         <button onclick="window.zoomB(0.1)" class="bg-zinc-900 border border-zinc-700 text-white px-4 py-3 font-bold hover:bg-zinc-800">+</button>
                         <button onclick="window.zoomB(-0.1)" class="bg-zinc-900 border border-zinc-700 text-white px-4 py-3 font-bold hover:bg-zinc-800">-</button>
-                        <button onclick="window.toggleFullscreen()" class="bg-sky-500 text-black px-6 py-3 font-black uppercase text-xs tracking-wider shadow-2xl hover:bg-sky-400">Exit Full Screen</button>
+                        <button onclick="window.autoFitBracket()" class="bg-zinc-900 border border-zinc-700 text-white px-4 py-3 font-bold hover:bg-zinc-800">Auto Fit</button>
+                        ${isTvMode ? '' : `<button onclick="window.toggleFullscreen()" class="bg-sky-500 text-black px-6 py-3 font-black uppercase text-xs tracking-wider shadow-2xl hover:bg-sky-400">Exit Full Screen</button>`}
                     </div>
                 `;
 
-                bracketHtml += `<div class="bracket-section-header">Winners Bracket</div><div class="bracket-scale-layer" style="transform: scale(${bScale});"><div class="bracket-row-scroll">`;
-                for (let r = 1; r <= wRounds; r++) bracketHtml += `<div class="round-col"><div class="round-title">Winners R${r}</div>${modeTState.bracket.winners.filter(x => x.id.startsWith('W' + r)).map(m => renderCard(m)).join('')}</div>`;
-                bracketHtml += `</div><div class="bracket-section-header">Finals</div><div class="finals-center-box"><div class="round-col" style="min-width:250px;">${modeTState.bracket.winners.filter(x => x.id.startsWith('GF')).map(m => renderCard(m)).join('')}</div></div><div class="bracket-section-header">Losers Bracket</div><div class="bracket-row-scroll">`;
-                for (let r = 1; r <= (wRounds * 2 - 2); r++) bracketHtml += `<div class="round-col"><div class="round-title">Losers R${r}</div>${modeTState.bracket.losers.filter(x => x.id.startsWith('L' + r)).map(m => renderCard(m)).join('')}</div>`;
-                bracketHtml += `</div>`;
-                
-                if (modeTState.bracket.mergedDecider) {
-                    const md = modeTState.bracket.mergedDecider;
-                    let mdHtml = `
-                        <div class="mt-8 border-t border-dashed border-sky-500/30 pt-6">
-                            <div class="bracket-section-header bg-sky-900 text-sky-300">Merged Team Championship Decider (Best of 3)</div>
-                            <div class="flex flex-col items-center justify-center p-6 bg-zinc-950 border border-sky-500/20">
-                                <p class="text-xs uppercase font-black text-sky-400 mb-4 tracking-wider">${md.teamName} Split Decider</p>
-                                <div class="flex flex-wrap gap-4 justify-center">
+                if (isTvMode) {
+                    // TV Layout: Splits screen horizontally into two columns (Left = Winners + Finals, Right = Losers)
+                    bracketHtml += `
+                        <div class="bracket-scale-layer">
+                            <div class="flex flex-row w-full h-full gap-4 p-4 items-stretch">
+                                <!-- Left Half: Winners & Finals Stacked -->
+                                <div class="flex-1 flex flex-col gap-2 border-r border-zinc-800/80 pr-4">
+                                    <div class="bracket-section-header">Winners Bracket</div>
+                                    <div class="flex flex-row gap-4 justify-between py-2 flex-grow">
+                                        ${Array.from({length: wRounds}, (_, i) => i + 1).map(r => `
+                                            <div class="round-col flex-1"><div class="round-title">Winners R${r}</div>${modeTState.bracket.winners.filter(x => x.id.startsWith('W' + r)).map(m => renderCard(m)).join('')}</div>
+                                        `).join('')}
+                                    </div>
+                                    <div class="bracket-section-header">Finals</div>
+                                    <div class="flex flex-row gap-4 justify-center items-center py-2 flex-grow">
+                                        <div class="round-col" style="min-width:180px;">
+                                            ${modeTState.bracket.winners.filter(x => x.id.startsWith('GF')).map(m => renderCard(m)).join('')}
+                                        </div>
+                                        ${modeTState.bracket.mergedDecider ? `
+                                            <div class="border border-sky-500/20 p-2 bg-zinc-950/60 rounded-xl max-w-[280px]">
+                                                <p class="text-[8px] uppercase font-black text-sky-400 mb-1 text-center">${modeTState.bracket.mergedDecider.teamName} Split Decider</p>
+                                                <div class="flex gap-2 justify-center">
+                                                    ${modeTState.bracket.mergedDecider.games.map((g, gIdx) => {
+                                                        const isPlayable = gIdx === 0 || modeTState.bracket.mergedDecider.games[gIdx - 1].win !== null;
+                                                        const cardBg = g.win ? 'border-sky-500 bg-sky-950/20' : (isPlayable && !modeTState.bracket.mergedDecider.win ? 'bg-zinc-900 border-zinc-700 cursor-pointer' : 'opacity-40 bg-zinc-900 border-zinc-800');
+                                                        return `
+                                                            <div class="border p-2 rounded text-center min-w-[70px] ${cardBg}" ${isPlayable && !modeTState.bracket.mergedDecider.win ? `onclick="window.openDeciderMatch(${gIdx})"` : ''}>
+                                                                <p class="text-[7px] uppercase font-bold text-zinc-500">G${gIdx+1}</p>
+                                                                <div class="text-[8px] flex justify-between gap-1"><span>${getFirst(modeTState.bracket.mergedDecider.p1.name)}</span><span>${g.s1 !== null ? g.s1 : '-'}</span></div>
+                                                                <div class="text-[8px] flex justify-between gap-1"><span>${getFirst(modeTState.bracket.mergedDecider.p2.name)}</span><span>${g.s2 !== null ? g.s2 : '-'}</span></div>
+                                                            </div>
+                                                        `;
+                                                    }).join('')}
+                                                </div>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                                
+                                <!-- Right Half: Losers Columns Horizontal layout -->
+                                <div class="flex-1 flex flex-col gap-2 pl-2">
+                                    <div class="bracket-section-header">Losers Bracket</div>
+                                    <div class="flex flex-row gap-2 justify-between py-2 flex-grow">
+                                        ${Array.from({length: (wRounds * 2 - 2)}, (_, i) => i + 1).map(r => `
+                                            <div class="round-col flex-1"><div class="round-title">Losers R${r}</div>${modeTState.bracket.losers.filter(x => x.id.startsWith('L' + r)).map(m => renderCard(m)).join('')}</div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     `;
-                    md.games.forEach((g, gIdx) => {
-                        const isPlayable = gIdx === 0 || md.games[gIdx - 1].win !== null;
-                        const cardBg = g.win ? 'bg-sky-950/40 border-sky-500' : (isPlayable ? 'bg-zinc-900 hover:border-zinc-600 cursor-pointer' : 'opacity-40 pointer-events-none bg-zinc-900');
-                        const p1Class = g.win === md.p1.name ? 'text-sky-300 font-bold' : '';
-                        const p2Class = g.win === md.p2.name ? 'text-sky-300 font-bold' : '';
-                        
-                        mdHtml += `
-                            <div class="border p-4 rounded-xl min-w-[160px] text-center ${cardBg}" ${isPlayable && !md.win ? `onclick="window.openDeciderMatch(${gIdx})"` : ''}>
-                                <p class="text-[9px] uppercase font-bold text-zinc-500 mb-2">Game ${gIdx + 1}</p>
-                                <div class="flex justify-between items-center text-xs mb-1 ${p1Class}">
-                                    <span>${md.p1.name}</span>
-                                    <span class="bg-black px-2 py-1 rounded text-[10px]">${g.s1 !== null ? g.s1 : '-'}</span>
-                                </div>
-                                <div class="flex justify-between items-center text-xs ${p2Class}">
-                                    <span>${md.p2.name}</span>
-                                    <span class="bg-black px-2 py-1 rounded text-[10px]">${g.s2 !== null ? g.s2 : '-'}</span>
-                                </div>
-                            </div>
-                        `;
-                    });
-                    
-                    mdHtml += `</div>`;
-                    
-                    if (md.win) {
-                        mdHtml += `
-                            <div class="mt-6 text-center">
-                                <p class="text-xs uppercase font-black text-zinc-500">Absolute Champion</p>
-                                <p class="text-2xl font-black text-sky-400 uppercase italic mt-1">${md.win}</p>
-                            </div>
-                        `;
-                    }
-                    
-                    mdHtml += `</div></div>`;
-                    bracketHtml += mdHtml;
+                } else {
+                    // Standard vertical layout
+                    bracketHtml += `<div class="bracket-scale-layer" style="transform: scale(${bScale});">`;
+                    bracketHtml += `<div class="bracket-section-header">Winners Bracket</div><div class="bracket-row-scroll">`;
+                    for (let r = 1; r <= wRounds; r++) bracketHtml += `<div class="round-col"><div class="round-title">Winners R${r}</div>${modeTState.bracket.winners.filter(x => x.id.startsWith('W' + r)).map(m => renderCard(m)).join('')}</div>`;
+                    bracketHtml += `</div><div class="bracket-section-header">Finals</div><div class="finals-center-box"><div class="round-col" style="min-width:250px;">${modeTState.bracket.winners.filter(x => x.id.startsWith('GF')).map(m => renderCard(m)).join('')}</div></div><div class="bracket-section-header">Losers Bracket</div><div class="bracket-row-scroll">`;
+                    for (let r = 1; r <= (wRounds * 2 - 2); r++) bracketHtml += `<div class="round-col"><div class="round-title">Losers R${r}</div>${modeTState.bracket.losers.filter(x => x.id.startsWith('L' + r)).map(m => renderCard(m)).join('')}</div>`;
+                    bracketHtml += `</div></div>`;
                 }
-                
-                bracketHtml += `</div></div>`; 
+                bracketHtml += `</div>`; 
                 content.innerHTML = bracketHtml;
+                
+                // Trigger auto-fit scaling engine to scale viewport
+                if (isTvMode || document.body.classList.contains('fullscreen-active')) {
+                    setTimeout(window.autoFitBracket, 200);
+                }
             }
         } else if (tView === 'HISTORY') {
             const tHistoryHtml = (modeTState.matchHistory || []).slice().reverse().map(h => `<div class="bg-zinc-900 text-white p-3 shadow mb-3 font-black uppercase text-xs border-l-4 border-sky-500"><span><span class="text-sky-400">[TOURNAMENT]</span> ${h.date} - ${h.t1Name} vs ${h.t2Name} (${h.s1}-${h.s2})</span><button onclick="window.printTournamentScoreSheet('${h.timestamp}')" class="text-sky-400 float-right no-print ml-2">Print</button><button onclick="window.showSummary('${h.id}')" class="text-zinc-400 float-right no-print">View</button></div>`).join('') || `<p class="p-10 text-center opacity-40 italic text-zinc-500">No tournament matches found</p>`;

@@ -62,11 +62,11 @@
     body.fullscreen-active .exit-fullscreen-float { display: flex; }
 
     /* Compact layout modifications for TV / Projector landscape fits */
-    .bracket-outer.tv-layout .round-col { gap: 10px !important; min-width: 90px !important; }
-    .bracket-outer.tv-layout .round-title { font-size: 8px !important; margin-bottom: 4px !important; }
+    .bracket-outer.tv-layout .round-col { gap: 10px !important; min-width: 65px !important; }
+    .bracket-outer.tv-layout .round-title { font-size: 7px !important; margin-bottom: 2px !important; }
     .bracket-outer.tv-layout .match-card { border-radius: 6px !important; border-width: 1px !important; }
-    .bracket-outer.tv-layout .team-line { padding: 4px 6px !important; font-size: 9px !important; }
-    .bracket-outer.tv-layout .score-box { padding: 1px 4px !important; border-radius: 3px !important; min-width: 18px !important; font-size: 9px !important; }
+    .bracket-outer.tv-layout .team-line { padding: 3px 4px !important; font-size: 8px !important; }
+    .bracket-outer.tv-layout .score-box { padding: 1px 2px !important; border-radius: 2px !important; min-width: 14px !important; font-size: 8px !important; }
 
     /* CUSTOM DIALOG STYLES */
     #customDialog { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 9999; align-items: center; justify-content: center; padding: 20px; }
@@ -104,8 +104,8 @@
     <button onclick="window.zoomB(-0.1)" class="bg-zinc-800 text-white px-5 py-2 text-sm font-black border border-zinc-700 hover:bg-zinc-700">-</button>
     <button onclick="window.zoomB('reset')" class="bg-zinc-800 text-white px-5 py-2 text-[10px] uppercase font-black border border-zinc-700 hover:bg-zinc-700">Reset</button>
     <button onclick="window.printBracket()" class="bg-sky-700 text-white px-5 py-2 text-[10px] uppercase font-black border border-sky-800 hover:bg-sky-600 ml-2">Print Bracket</button>
-    <button onclick="window.toggleFullscreen()" class="bg-sky-500 text-black px-5 py-2 text-[10px] uppercase font-black border border-sky-600 hover:bg-sky-400 ml-2">Full Screen</button>
-    <button onclick="window.openTVDisplay()" class="bg-indigo-700 text-white px-5 py-2 text-[10px] uppercase font-black border border-indigo-800 hover:bg-indigo-600 ml-2">TV Display</button>
+    <button onclick="window.toggleFullscreen()" class="bg-sky-500 text-black px-5 py-2 text-[10px] uppercase font-black border border-sky-400 ml-2">Full Screen</button>
+    <button onclick="window.openTVDisplay()" class="bg-indigo-700 text-white px-5 py-2 text-[10px] uppercase font-black border border-indigo-800 ml-2">TV Display</button>
 </div>
 
 <main id="viewContent" class="p-2 max-w-6xl mx-auto no-print"></main>
@@ -721,7 +721,7 @@
             
             await tSave();
             render();
-            window.smAlert(`Successfully imported and seeded ${tState[mode].roster.length} entries based on standings.`);
+            window.smAlert("Successfully imported and seeded " + tState[mode].roster.length + " entries based on standings.");
         } catch (error) {
             console.error("Import operation failed: ", error);
             window.smAlert("Import operation failed: " + error.message);
@@ -806,7 +806,7 @@
     window.tChangeSeed = async (idx) => {
         const roster = tState[mode].roster;
         const currentSeed = idx + 1;
-        const val = await window.smPrompt(`Change seed for "${roster[idx].name}" (Current Seed: ${currentSeed}). Enter new seed (1 to ${roster.length}):`, currentSeed);
+        const val = await window.smPrompt("Change seed for " + roster[idx].name + " (Current Seed: " + currentSeed + "). Enter new seed (1 to " + roster.length + "):", currentSeed);
         if (val === null) return;
         const newSeed = parseInt(val);
         if (isNaN(newSeed) || newSeed < 1 || newSeed > roster.length) {
@@ -1061,7 +1061,7 @@
                 <h1 style="text-transform: uppercase; margin-bottom: 20px;">Loon Pond Tournament</h1>
                 <p style="font-size: 14px; color: #666;">Date: ${h.date} | Match ID: ${h.id}</p>
                 <hr style="margin: 20px 0; border: 1px solid #ddd;"/>
-                <div style="display: flex; justify-content: space-around; font-size: 20px; font-weight: bold; margin: 30px 0;">
+                <div style="display: flex; justify-around; font-size: 20px; font-weight: bold; margin: 30px 0;">
                     <div>
                         <p>${h.t1Name}</p>
                         <p style="font-size: 40px; margin: 10px 0;">${h.s1}</p>
@@ -1280,32 +1280,36 @@
                 `;
 
                 if (isTvMode) {
-                    // TV Layout: Splits screen horizontally into two columns (Left = Winners + Finals, Right = Losers)
+                    // Symmetrical TV Grid Layout: Winners (Left), Finals (Center), Losers (Right - Reversed)
                     bracketHtml += `
                         <div class="bracket-scale-layer">
-                            <div class="flex flex-row w-full h-full gap-4 p-4 items-stretch">
-                                <!-- Left Half: Winners & Finals Stacked -->
-                                <div class="flex-1 flex flex-col gap-2 border-r border-zinc-800/80 pr-4">
+                            <div class="flex flex-row w-full h-full gap-2 p-4 justify-between items-stretch">
+                                <!-- Column 1 (Left 38%): Winners Bracket -->
+                                <div class="w-[38%] flex flex-col gap-2 border-r border-zinc-800/80 pr-2">
                                     <div class="bracket-section-header">Winners Bracket</div>
-                                    <div class="flex flex-row gap-4 justify-between py-2 flex-grow">
+                                    <div class="flex flex-row gap-2 justify-between py-2 flex-grow">
                                         ${Array.from({length: wRounds}, (_, i) => i + 1).map(r => `
-                                            <div class="round-col flex-1"><div class="round-title">Winners R${r}</div>${modeTState.bracket.winners.filter(x => x.id.startsWith('W' + r)).map(m => renderCard(m)).join('')}</div>
+                                            <div class="round-col flex-grow"><div class="round-title">Winners R${r}</div>${modeTState.bracket.winners.filter(x => x.id.startsWith('W' + r)).map(m => renderCard(m)).join('')}</div>
                                         `).join('')}
                                     </div>
-                                    <div class="bracket-section-header">Finals</div>
-                                    <div class="flex flex-row gap-4 justify-center items-center py-2 flex-grow">
-                                        <div class="round-col" style="min-width:180px;">
+                                </div>
+                                
+                                <!-- Column 2 (Center 24%): Grand Finals & Deciders -->
+                                <div class="w-[24%] flex flex-col gap-2 px-2 justify-center items-center">
+                                    <div class="bracket-section-header w-full">Grand Finals</div>
+                                    <div class="flex flex-col gap-4 justify-center items-center py-4 flex-grow w-full">
+                                        <div class="round-col w-full max-w-[200px]">
                                             ${modeTState.bracket.winners.filter(x => x.id.startsWith('GF')).map(m => renderCard(m)).join('')}
                                         </div>
                                         ${modeTState.bracket.mergedDecider ? `
-                                            <div class="border border-sky-500/20 p-2 bg-zinc-950/60 rounded-xl max-w-[280px]">
-                                                <p class="text-[8px] uppercase font-black text-sky-400 mb-1 text-center">${modeTState.bracket.mergedDecider.teamName} Split Decider</p>
+                                            <div class="border border-sky-500/20 p-3 bg-zinc-950/60 rounded-xl w-full max-w-[220px]">
+                                                <p class="text-[8px] uppercase font-black text-sky-400 mb-2 text-center">${modeTState.bracket.mergedDecider.teamName} Split Decider</p>
                                                 <div class="flex gap-2 justify-center">
                                                     ${modeTState.bracket.mergedDecider.games.map((g, gIdx) => {
                                                         const isPlayable = gIdx === 0 || modeTState.bracket.mergedDecider.games[gIdx - 1].win !== null;
                                                         const cardBg = g.win ? 'border-sky-500 bg-sky-950/20' : (isPlayable && !modeTState.bracket.mergedDecider.win ? 'bg-zinc-900 border-zinc-700 cursor-pointer' : 'opacity-40 bg-zinc-900 border-zinc-800');
                                                         return `
-                                                            <div class="border p-2 rounded text-center min-w-[70px] ${cardBg}" ${isPlayable && !modeTState.bracket.mergedDecider.win ? `onclick="window.openDeciderMatch(${gIdx})"` : ''}>
+                                                            <div class="border p-2 rounded text-center min-w-[50px] flex-grow ${cardBg}" ${isPlayable && !modeTState.bracket.mergedDecider.win ? `onclick="window.openDeciderMatch(${gIdx})"` : ''}>
                                                                 <p class="text-[7px] uppercase font-bold text-zinc-500">G${gIdx+1}</p>
                                                                 <div class="text-[8px] flex justify-between gap-1"><span>${getFirst(modeTState.bracket.mergedDecider.p1.name)}</span><span>${g.s1 !== null ? g.s1 : '-'}</span></div>
                                                                 <div class="text-[8px] flex justify-between gap-1"><span>${getFirst(modeTState.bracket.mergedDecider.p2.name)}</span><span>${g.s2 !== null ? g.s2 : '-'}</span></div>
@@ -1318,12 +1322,12 @@
                                     </div>
                                 </div>
                                 
-                                <!-- Right Half: Losers Columns Horizontal layout -->
-                                <div class="flex-1 flex flex-col gap-2 pl-2">
+                                <!-- Column 3 (Right 38%): Losers Bracket (Reversed Right-To-Left flow) -->
+                                <div class="w-[38%] flex flex-col gap-2 border-l border-zinc-800/80 pl-2">
                                     <div class="bracket-section-header">Losers Bracket</div>
-                                    <div class="flex flex-row gap-2 justify-between py-2 flex-grow">
+                                    <div class="flex flex-row-reverse gap-2 justify-between py-2 flex-grow">
                                         ${Array.from({length: (wRounds * 2 - 2)}, (_, i) => i + 1).map(r => `
-                                            <div class="round-col flex-1"><div class="round-title">Losers R${r}</div>${modeTState.bracket.losers.filter(x => x.id.startsWith('L' + r)).map(m => renderCard(m)).join('')}</div>
+                                            <div class="round-col flex-grow"><div class="round-title">Losers R${r}</div>${modeTState.bracket.losers.filter(x => x.id.startsWith('L' + r)).map(m => renderCard(m)).join('')}</div>
                                         `).join('')}
                                     </div>
                                 </div>
